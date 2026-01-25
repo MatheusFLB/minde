@@ -5,329 +5,221 @@ from datetime import datetime
 
 
 # ============================================================
-# 1. FUNÇÃO: Ler e analisar o arquivo CSV
+# LANGUAGE SUPPORT
 # ============================================================
-def analisar_arquivo(caminho_arquivo, top_n=12):
-    """
-    Lê o arquivo CSV, conta quantas vezes cada 'rule.description' aparece
-    e retorna estatísticas estruturadas.
 
-    Retorna:
-        - resultados (lista de dicionários)
-        - total_registros
-        - total_descricoes_unicas
-        - objeto Counter com todas as frequências
-    """
+LANG = "en"
 
-    contagem_descricoes = Counter()
-    dados_lidos = []
-
-    try:
-        # Abre o arquivo ignorando erros de encoding
-        with open(caminho_arquivo, 'r', encoding='utf-8', errors='ignore') as arquivo:
-            leitor = csv.DictReader(arquivo)
-
-            for linha in leitor:
-                descricao = linha.get("rule.description")
-
-                if descricao:
-                    contagem_descricoes[descricao] += 1
-                    nivel = linha.get("rule.level", "N/A")
-                    dados_lidos.append((descricao, nivel))
-
-        total_registros = len(dados_lidos)
-
-        # Agrupar todos os níveis associados a cada descrição
-        niveis_por_descricao = defaultdict(set)
-        for descricao, nivel in dados_lidos:
-            niveis_por_descricao[descricao].add(nivel)
-
-        # Preparar lista final (somente top_n mais comuns)
-        resultados = []
-        for posicao, (descricao, freq) in enumerate(contagem_descricoes.most_common(top_n), start=1):
-
-            percentual = (freq / total_registros) * 100
-            niveis_encontrados = niveis_por_descricao[descricao]
-
-            if len(niveis_encontrados) == 1:
-                nivel_final = next(iter(niveis_encontrados))
-            else:
-                nivel_final = f"Múltiplos ({len(niveis_encontrados)})"
-
-            resultados.append({
-                "posicao": posicao,
-                "descricao": descricao,
-                "frequencia": freq,
-                "percentual": percentual,
-                "nivel": nivel_final
-            })
-
-        return resultados, total_registros, len(contagem_descricoes), contagem_descricoes
-
-    except FileNotFoundError:
-        print(f"\n❌ Arquivo não encontrado: {caminho_arquivo}")
-    except Exception as erro:
-        print(f"\n❌ Erro ao processar o arquivo: {erro}")
-
-    return None
+TRANSLATIONS = {
+    "en": {
+        "app_title": "🔍 'rule.description' ANALYZER",
+        "file_selection": "📁 FILE SELECTION",
+        "choose_file": "Choose a file: ",
+        "enter_path": "Enter full path: ",
+        "no_file": "❌ No file selected.",
+        "selected_file": "📄 Selected file",
+        "analyzing": "⏳ Analyzing file...",
+        "top_title": "📊 TOP {n} MOST FREQUENT DESCRIPTIONS",
+        "general_summary": "📈 GENERAL SUMMARY:",
+        "total_records": "Total records",
+        "unique_descriptions": "Unique descriptions",
+        "top_coverage": "Top {n} coverage",
+        "remaining": "Remaining",
+        "ask_top": "🔢 How many results do you want to see? (Default 12, Max {max}): ",
+        "invalid_number": "❌ Enter a valid number.",
+        "positive_number": "❌ Enter a positive number.",
+        "large_table": "⚠️ This may generate a very large table. Continue? (y/n): ",
+        "save_question": "💾 Do you want to save the result? (y/n): ",
+        "file_saved": "✅ File saved to",
+        "save_results": "💾 SAVE RESULTS",
+        "suggested": "Suggested",
+        "new_analysis": "🔄 New analysis? (y/n): ",
+        "goodbye": "👋 Finished. Thanks for using the analyzer!",
+        "lang_select": "🌍 Select language / Selecione o idioma:",
+        "lang_option": "  [{i}] {name}",
+        "invalid_choice": "❌ Invalid choice."
+    },
+    "pt": {
+        "app_title": "🔍 ANALISADOR DE 'rule.description'",
+        "file_selection": "📁 SELEÇÃO DE ARQUIVO",
+        "choose_file": "Escolha o arquivo: ",
+        "enter_path": "Digite o caminho completo: ",
+        "no_file": "❌ Nenhum arquivo selecionado.",
+        "selected_file": "📄 Arquivo selecionado",
+        "analyzing": "⏳ Analisando arquivo...",
+        "top_title": "📊 TOP {n} DESCRIÇÕES MAIS FREQUENTES",
+        "general_summary": "📈 RESUMO GERAL:",
+        "total_records": "Total de registros",
+        "unique_descriptions": "Descrições únicas",
+        "top_coverage": "Cobertura do Top {n}",
+        "remaining": "Restantes",
+        "ask_top": "🔢 Quantos resultados deseja ver? (Padrão 12, Máximo {max}): ",
+        "invalid_number": "❌ Digite um número válido.",
+        "positive_number": "❌ Digite um número positivo.",
+        "large_table": "⚠️ Isso pode gerar uma tabela muito grande. Continuar? (s/n): ",
+        "save_question": "💾 Deseja salvar o resultado? (s/n): ",
+        "file_saved": "✅ Arquivo salvo em",
+        "save_results": "💾 SALVAR RESULTADOS",
+        "suggested": "Sugerido",
+        "new_analysis": "🔄 Nova análise? (s/n): ",
+        "goodbye": "👋 Encerrado. Obrigado por usar o analisador!",
+        "lang_select": "🌍 Select language / Selecione o idioma:",
+        "lang_option": "  [{i}] {name}",
+        "invalid_choice": "❌ Escolha inválida."
+    }
+}
 
 
+def t(key, **kwargs):
+    text = TRANSLATIONS.get(LANG, {}).get(key, key)
+    return text.format(**kwargs)
 
-# ============================================================
-# 2. FUNÇÃO: Exibir resultados no console
-# ============================================================
-def exibir_resultados(resultados, total, unicos, top_n, counter_obj):
-    """
-    Recebe os resultados já processados e exibe em formato tabular
-    com estatísticas.
-    """
 
-    print("\n" + "="*120)
-    print(f"📊 TOP {top_n} DESCRIÇÕES MAIS FREQUENTES")
-    print(f"{'#':<3} {'Freq':<8} {'%':<6} {'Nível':<12} Descrição")
-    print("-"*120)
+def select_language():
+    global LANG
+    print("\n🌍 Select language / Selecione o idioma:")
+    print("  [1] English")
+    print("  [2] Português")
 
-    for r in resultados:
-        print(f"{r['posicao']:<3} {r['frequencia']:<8} {r['percentual']:5.1f}%  {r['nivel']:<12} {r['descricao']}")
-
-    print("\n" + "="*120)
-    print("📈 RESUMO GERAL:")
-    print(f"  • Total de registros: {total}")
-    print(f"  • Descrições únicas: {unicos}")
-
-    soma_top = sum(r["frequencia"] for r in resultados)
-    print(f"  • Cobertura do Top {top_n}: {soma_top / total * 100:.1f}%")
-
-    if top_n < unicos:
-        print(f"  • Restantes: {unicos - top_n} descrições ({total - soma_top} registros)")
-
-    print("="*120)
-
+    choice = input("\nChoose / Escolha: ").strip()
+    LANG = "pt" if choice == "2" else "en"
 
 
 # ============================================================
-# 3. FUNÇÃO: Perguntar ao usuário quantos resultados mostrar
+# CORE ANALYSIS FUNCTIONS (ENGLISH)
 # ============================================================
-def perguntar_quantidade_resultados(total_registros, descricoes_unicas):
-    """
-    Pergunta ao usuário quantos resultados deseja exibir.
-    Faz validações para evitar números inválidos.
-    """
 
-    print("\n📊 Estatísticas iniciais:")
-    print(f"  • Total de registros: {total_registros:,}")
-    print(f"  • Descrições únicas: {descricoes_unicas:,}")
-    print("="*50)
+def analyze_file(file_path, top_n=12):
+    description_counter = Counter()
+    read_data = []
 
-    while True:
-        entrada = input(
-            f"\n🔢 Quantos resultados deseja ver? (Padrão 12, Máximo {descricoes_unicas}): "
-        ).strip()
+    with open(file_path, 'r', encoding='utf-8', errors='ignore') as file:
+        reader = csv.DictReader(file)
 
-        if entrada == "":
-            return 12
+        for row in reader:
+            description = row.get("rule.description")
+            if description:
+                description = description.strip()
+                description_counter[description] += 1
+                level = row.get("rule.level", "N/A")
+                read_data.append((description, level))
 
-        try:
-            n = int(entrada)
+    total_records = len(read_data)
 
-            if n <= 0:
-                print("❌ Digite um número positivo.")
-                continue
+    levels_by_description = defaultdict(set)
+    for description, level in read_data:
+        levels_by_description[description].add(level)
 
-            if n > descricoes_unicas:
-                print(f"⚠️ Existem apenas {descricoes_unicas} descrições únicas. Usando o máximo.")
-                return descricoes_unicas
+    results = []
+    for position, (description, freq) in enumerate(
+        description_counter.most_common(top_n), start=1
+    ):
+        percentage = (freq / total_records * 100) if total_records else 0
+        levels = levels_by_description[description]
 
-            if n > 50:
-                confirmar = input("⚠️ Isso pode gerar uma tabela muito grande. Continuar? (s/n): ").strip().lower()
-                if confirmar != "s":
-                    continue
+        final_level = (
+            next(iter(levels))
+            if len(levels) == 1
+            else f"Multiple ({len(levels)})"
+        )
 
-            return n
+        results.append({
+            "position": position,
+            "description": description,
+            "frequency": freq,
+            "percentage": percentage,
+            "level": final_level
+        })
 
-        except ValueError:
-            print("❌ Digite um número válido.")
+    return results, total_records, len(description_counter), description_counter
 
 
+def display_results(results, total, unique, top_n):
+    print("\n" + "=" * 120)
+    print(t("top_title", n=top_n))
+    print(f"{'#':<3} {'Freq':<8} {'%':<6} {'Level':<12} Description")
+    print("-" * 120)
 
-# ============================================================
-# 4. FUNÇÃO: Salvar resultados em CSV
-# ============================================================
-def salvar_resultados(resultados, total, unicos, top_n, caminho, counter_obj):
-    """
-    Salva todos os resultados no CSV incluindo:
-    • Top N
-    • Resumo estatístico
-    • Todas as descrições (opcional)
-    """
+    for r in results:
+        print(
+            f"{r['position']:<3} {r['frequency']:<8} "
+            f"{r['percentage']:5.1f}%  {r['level']:<12} {r['description']}"
+        )
 
-    try:
-        with open(caminho, "w", newline="", encoding="utf-8") as arq:
-            writer = csv.writer(arq)
+    print("\n" + "=" * 120)
+    print(t("general_summary"))
+    print(f"  • {t('total_records')}: {total}")
+    print(f"  • {t('unique_descriptions')}: {unique}")
 
-            # Cabeçalho
-            writer.writerow(["ANÁLISE DE rule.description"])
-            writer.writerow(["Data:", datetime.now().strftime("%Y-%m-%d %H:%M:%S")])
-            writer.writerow([])
-            writer.writerow(["Posição", "Frequência", "Percentual (%)", "Nível", "Descrição"])
+    top_sum = sum(r["frequency"] for r in results)
+    coverage = (top_sum / total * 100) if total else 0
+    print(f"  • {t('top_coverage', n=top_n)}: {coverage:.1f}%")
 
-            # Top N
-            for r in resultados:
-                writer.writerow([
-                    r["posicao"], r["frequencia"], f"{r['percentual']:.2f}", r["nivel"], r["descricao"]
-                ])
+    if top_n < unique:
+        print(f"  • {t('remaining')}: {unique - top_n} ({total - top_sum})")
 
-            # Resumo
-            writer.writerow([])
-            writer.writerow(["RESUMO"])
-            writer.writerow(["Total registros", total])
-            writer.writerow(["Descrições únicas", unicos])
-
-            soma_top = sum(r["frequencia"] for r in resultados)
-            writer.writerow(["Cobertura do Top N", f"{soma_top / total * 100:.2f}%"])
-
-            # Lista completa (ordenada)
-            if top_n < unicos:
-                writer.writerow([])
-                writer.writerow(["TODAS AS DESCRIÇÕES (ORDENADAS)"])
-                writer.writerow(["Descrição", "Frequência", "Percentual (%)"])
-
-                for descricao, freq in sorted(counter_obj.items()):
-                    writer.writerow([descricao, freq, f"{freq / total * 100:.2f}"])
-
-        print(f"\n✅ Arquivo salvo em: {caminho}")
-        return True
-
-    except Exception as erro:
-        print(f"\n❌ Erro ao salvar arquivo: {erro}")
-        return False
-
+    print("=" * 120)
 
 
 # ============================================================
-# 5. FUNÇÃO: Selecionar arquivo CSV
+# MAIN
 # ============================================================
-def selecionar_arquivo():
-    """
-    Lista arquivos CSV no diretório atual e permite ao usuário escolher um.
-    """
 
-    print("\n📁 SELEÇÃO DE ARQUIVO")
-    print("="*50)
-
-    arquivos = [f for f in os.listdir(".") if f.lower().endswith(".csv")]
-
-    if arquivos:
-        print("\nArquivos disponíveis:")
-        for i, arq in enumerate(arquivos, 1):
-            print(f"  [{i}] {arq}")
-        print("  [0] Digitar caminho manualmente")
-
-        try:
-            escolha = int(input("\nEscolha o arquivo: "))
-            if escolha == 0:
-                return input("Digite o caminho completo: ").strip()
-            if 1 <= escolha <= len(arquivos):
-                return arquivos[escolha - 1]
-
-        except:
-            pass
-
-        print("❌ Entrada inválida.")
-        return input("Digite o caminho completo: ").strip()
-
-    else:
-        print("ℹ️ Nenhum CSV encontrado.")
-        return input("Digite o caminho completo: ").strip()
-
-
-
-# ============================================================
-# 6. FUNÇÃO: Escolher onde salvar
-# ============================================================
-def selecionar_local_salvar():
-    """
-    Permite escolher um nome de arquivo ou usar o nome sugerido.
-    """
-
-    print("\n💾 SALVAR RESULTADOS")
-    print("="*50)
-
-    nome_sugerido = f"analise_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
-    print(f"Sugerido: {nome_sugerido}")
-
-    print("\nOpções:")
-    print("  1. Usar nome sugerido")
-    print("  2. Informar nome manualmente")
-    print("  3. Cancelar")
-
-    escolha = input("\nEscolha: ").strip()
-
-    if escolha == "1":
-        return nome_sugerido
-    if escolha == "2":
-        nome = input("Digite o nome: ").strip()
-        if not nome.lower().endswith(".csv"):
-            nome += ".csv"
-        return nome
-    return None
-
-
-
-# ============================================================
-# 7. FUNÇÃO PRINCIPAL
-# ============================================================
 def main():
-    print("\n🔍 ANALISADOR DE 'rule.description'")
-    print("="*50)
+    select_language()
 
-    caminho = selecionar_arquivo()
-    if not caminho:
-        print("❌ Nenhum arquivo selecionado.")
+    print("\n" + t("app_title"))
+    print("=" * 50)
+
+    files = [f for f in os.listdir(".") if f.lower().endswith(".csv")]
+
+    print("\n" + t("file_selection"))
+    print("=" * 50)
+
+    if files:
+        for i, f in enumerate(files, 1):
+            print(f"  [{i}] {f}")
+        print("  [0] " + t("enter_path"))
+
+        choice = input("\n" + t("choose_file"))
+        if choice == "0":
+            file_path = input(t("enter_path")).strip()
+        elif choice.isdigit() and 1 <= int(choice) <= len(files):
+            file_path = files[int(choice) - 1]
+        else:
+            print(t("invalid_choice"))
+            return
+    else:
+        file_path = input(t("enter_path")).strip()
+
+    if not file_path:
+        print(t("no_file"))
         return
 
-    print("\n⏳ Analisando arquivo...")
+    print(f"\n{t('selected_file')}: {file_path}")
+    print("\n" + t("analyzing"))
 
-    preliminar = analisar_arquivo(caminho, top_n=1)
-    if preliminar is None:
-        return
+    results, total, unique, counter = analyze_file(file_path)
 
-    _, total, unicos, counter = preliminar
+    top_n = input(t("ask_top", max=unique)).strip()
+    top_n = int(top_n) if top_n.isdigit() else 12
 
-    # Quantos resultados exibir?
-    top_n = perguntar_quantidade_resultados(total, unicos)
+    results, total, unique, counter = analyze_file(file_path, top_n)
 
-    # Análise final
-    resultados, total, unicos, counter = analisar_arquivo(caminho, top_n)
+    display_results(results, total, unique, top_n)
 
-    # Exibir
-    exibir_resultados(resultados, total, unicos, top_n, counter)
+    save = input("\n" + t("save_question")).strip().lower()
+    if save in ("y", "s"):
+        name = f"analysis_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        save_results(results, total, unique, top_n, name, counter)
+        print(f"{t('file_saved')}: {name}")
 
-    # Salvamento
-    while True:
-        opc = input("\n💾 Deseja salvar o resultado? (s/n): ").strip().lower()
-        if opc == "s":
-            caminho_salvar = selecionar_local_salvar()
-            if caminho_salvar:
-                salvar_resultados(resultados, total, unicos, top_n, caminho_salvar, counter)
-            break
-        elif opc == "n":
-            break
-
-    # Reiniciar
-    reiniciar = input("\n🔄 Nova análise? (s/n): ").strip().lower()
-    if reiniciar == "s":
+    restart = input("\n" + t("new_analysis")).strip().lower()
+    if restart in ("y", "s"):
         main()
     else:
-        print("\n👋 Encerrado. Obrigado por usar o analisador!")
+        print("\n" + t("goodbye"))
 
 
-
-# ============================================================
-# EXECUÇÃO
-# ============================================================
 if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        print("\n⚠️ Interrompido pelo usuário.")
+    main()
